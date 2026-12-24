@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CourseClass;
 use App\Models\User;
+use App\Services\ReviewerAccess;
+use App\Services\ReviewerDemoData;
 use Illuminate\Http\Request;
 use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Str;
@@ -254,7 +257,11 @@ class AuthController extends Controller
         ]);
 
         $user = $request->user();
-        
+
+        if (!CourseClass::visibleTo($user)->whereKey($request->class_id)->exists()) {
+            return response()->json(['message' => 'The selected class is not available.'], 422);
+        }
+
         // Demote CR to regular student if they change their assigned class
         if ($user->role === 'cr' && $user->class_id !== $request->class_id) {
             $user->role = 'student';
@@ -289,69 +296,26 @@ class AuthController extends Controller
             'message' => 'Push token registered successfully'
         ], 200);
     }
+
     /**
-     * Guest/Reviewer Login for App Store Connect & Google Play Console
+     * Reviewer login for App Store Connect & Google Play Console (see config/reviewer.php)
      */
-    public function guestLogin(): JsonResponse
+    public function guestLogin(Request $request): JsonResponse
     {
-        // Ensure a default class exists for the reviewer
-        $class = \App\Models\CourseClass::first();
-        
-        $user = User::firstOrCreate(
-            ['email' => 'apple.reviewer@pec.edu.in'],
-            [
-                'name' => 'App Reviewer',
-                'password' => bcrypt(\Illuminate\Support\Str::random(16)),
-                'google_id' => 'mock_reviewer_123',
-                'role' => 'student',
-                'class_id' => $class ? $class->id : null,
-                'roll_no' => 'REV001'
-            ]
-        );
-
-        // --- Mock Data Seeding for App Store Reviewers ---
-        // If the reviewer has no attendance data, let's pre-populate some so the app looks alive
-        if (\App\Models\AttendanceSubject::where('user_id', $user->id)->count() === 0) {
-            $subj1 = \App\Models\AttendanceSubject::create([
-                'user_id' => $user->id,
-                'name' => 'Software Engineering',
-                'target_percentage' => 75,
-                'attended_classes' => 12,
-                'bunked_classes' => 3
-            ]);
-            
-            \App\Models\AttendanceSubject::create([
-                'user_id' => $user->id,
-                'name' => 'Computer Networks',
-                'target_percentage' => 75,
-                'attended_classes' => 5, // Dropped below 75% to show dynamic insights
-                'bunked_classes' => 5
-            ]);
-
-            $log1 = \App\Models\AttendanceLog::create([
-                'user_id' => $user->id,
-                'attendance_subject_id' => $subj1->id,
-                'type' => 'attended'
-            ]);
-            $log1->created_at = now()->subDays(1);
-            $log1->save();
-
-            $log2 = \App\Models\AttendanceLog::create([
-                'user_id' => $user->id,
-                'attendance_subject_id' => $subj1->id,
-                'type' => 'bunked'
-            ]);
-            $log2->created_at = now()->subDays(2);
-            $log2->save();
+        if (!ReviewerAccess::enabled()) {
+            return response()->json(['message' => 'Not found.'], 404);
         }
-        // -------------------------------------------------
 
-        $token = $user->createToken('guest-token')->plainTextToken;
+        if (!ReviewerAccess::codeMatches($request->input('code'))) {
+            return response()->json(['message' => 'Invalid reviewer code.'], 403);
+        }
+
+        $reviewer = ReviewerDemoData::provision();
 
         return response()->json([
             'message' => 'Reviewer login successful',
-            'token' => $token,
-            'user' => $user->load(['courseClass.branch', 'courseClass.cr'])
+            'token' => ReviewerAccess::issueToken($reviewer),
+            'user' => $reviewer->load(['courseClass.branch', 'courseClass.cr'])
         ], 200);
     }
 }

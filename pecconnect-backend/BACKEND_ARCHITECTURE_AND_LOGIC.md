@@ -52,6 +52,18 @@ The backend serves two distinct student populations simultaneously:
 * **Auth Endpoint:** `POST /api/freshers/register` (takes `name`, `branch`, `device_id`).
 * **Lounge / Wall Anonymity:** Can toggle `is_anonymous: true`. Author names are dynamically masked as `"Fresher from [Branch]"`.
 
+### C. Store Reviewer (one shared `User`)
+App Store and Play Store reviewers have no `@pec.edu.in` account, so they use one shared demo account.
+
+* **Auth Endpoint:** `POST /api/auth/guest` with `{ code }`. It returns 404 unless `REVIEWER_LOGIN_ENABLED=true` and `REVIEWER_LOGIN_CODE` is set. A wrong code returns 403. Limits per IP: 5 tries a minute, 20 an hour.
+* **App Behaviour:** `GET /api/app-version` includes `reviewer_login`. The app shows the reviewer sign-in link only when it is `true`.
+* **Tokens:** Expire after 7 days. The account accepts only tokens from this login, and turning the login off ends its sessions.
+* **Demo Class:** Each login places the account in a made-up class (branch code `DEMO`), created by `ReviewerDemoData`. Students cannot see or join that class.
+* **Allowed Routes:** `ConfineReviewer` lists the signed-in routes the account may use and refuses all others. **A new route is refused for reviewers until it is added there.**
+* **Separate Feeds:** Marketplace and lost-and-found show the reviewer only demo content, and never show demo content to students. Use `visibleTo($user)` when querying these models for a user. Photo uploads are refused.
+* **Role:** The account keeps the `student` role on purpose. Several endpoints refuse only `student`, so a new role would gain posting rights.
+* **Sign Out Everywhere:** `php artisan app:revoke-reviewer-tokens` (add `--dry-run` to preview).
+
 ---
 
 ## 3. Database Schema & Relational Models (21 Models)
@@ -152,7 +164,7 @@ erDiagram
 | Method | URI | Description | Parameters / Payload |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/google` | Exchange Google OAuth access token for Sanctum token | `{ token: string }` |
-| `POST` | `/api/auth/guest` | Demo/Reviewer login bypass | None |
+| `POST` | `/api/auth/guest` | Store reviewer login. Returns 404 unless enabled (see 2C) | `{ code: string }` |
 | `POST` | `/api/freshers/register` | Register fresher profile | `{ name: string, branch: string, device_id: string }` |
 | `GET` | `/api/freshers/profile/{device_id}` | Get fresher stats & info | `device_id` |
 | `GET` | `/api/freshers/stats` | Total freshers count & activity | None |

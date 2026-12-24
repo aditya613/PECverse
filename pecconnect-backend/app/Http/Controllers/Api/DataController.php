@@ -12,9 +12,9 @@ class DataController extends Controller
     /**
      * Get all branches for selection
      */
-    public function getBranches()
+    public function getBranches(Request $request)
     {
-        return response()->json(Branch::all(), 200);
+        return response()->json(Branch::visibleTo($request->user())->get(), 200);
     }
 
     /**
@@ -22,7 +22,7 @@ class DataController extends Controller
      */
     public function getClasses(Request $request)
     {
-        $query = CourseClass::query();
+        $query = CourseClass::visibleTo($request->user());
         
         if ($request->has('branch_id')) {
             $query->where('branch_id', $request->branch_id);

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\ReviewerDemoData;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -13,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
+
+    /** Shared account for App Store and Play Store reviewers. It only ever sees demo data. */
+    public const REVIEWER_EMAIL = 'apple.reviewer@pec.edu.in';
 
     /**
      * The attributes that are mass assignable.
@@ -62,6 +67,19 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function isReviewer(): bool
+    {
+        return strtolower((string) $this->email) === self::REVIEWER_EMAIL;
+    }
+
+    /**
+     * The reviewer account and its made-up classmates.
+     */
+    public function scopeDemo(Builder $query): void
+    {
+        $query->whereIn('email', [self::REVIEWER_EMAIL, ...array_keys(ReviewerDemoData::CLASSMATES)]);
     }
 
     public function courseClass(): BelongsTo

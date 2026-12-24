@@ -21,7 +21,7 @@ class LostAndFoundController extends Controller
         $type = $request->query('type'); // 'lost' or 'found'
         $status = $request->query('status', 'active');
         
-        $query = LostAndFoundItem::with([
+        $query = LostAndFoundItem::visibleTo($request->user())->with([
             'user:id,name,class_id,profile_photo',
             'user.courseClass.branch:id,name,code',
         ])
@@ -86,7 +86,7 @@ class LostAndFoundController extends Controller
      */
     public function show(Request $request, $id): JsonResponse
     {
-        $item = LostAndFoundItem::with([
+        $item = LostAndFoundItem::visibleTo($request->user())->with([
             'user:id,name,class_id,profile_photo',
             'user.courseClass.branch:id,name,code',
         ])
@@ -101,7 +101,7 @@ class LostAndFoundController extends Controller
      */
     public function resolve(Request $request, $id): JsonResponse
     {
-        $item = LostAndFoundItem::findOrFail($id);
+        $item = LostAndFoundItem::visibleTo($request->user())->findOrFail($id);
 
         if ($item->user_id !== $request->user()->id && $request->user()->role !== 'superadmin') {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -118,7 +118,7 @@ class LostAndFoundController extends Controller
      */
     public function destroy(Request $request, $id): JsonResponse
     {
-        $item = LostAndFoundItem::findOrFail($id);
+        $item = LostAndFoundItem::visibleTo($request->user())->findOrFail($id);
 
         if ($item->user_id !== $request->user()->id && $request->user()->role !== 'superadmin') {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -141,9 +141,9 @@ class LostAndFoundController extends Controller
      */
     public function getComments(Request $request, $id): JsonResponse
     {
-        $item = LostAndFoundItem::findOrFail($id);
+        $item = LostAndFoundItem::visibleTo($request->user())->findOrFail($id);
         
-        $comments = LostAndFoundComment::with([
+        $comments = LostAndFoundComment::visibleTo($request->user())->with([
             'user:id,name,class_id,profile_photo',
             'user.courseClass.branch:id,name,code',
         ])
@@ -163,7 +163,7 @@ class LostAndFoundController extends Controller
             'content' => 'required|string|max:500',
         ]);
 
-        $item = LostAndFoundItem::findOrFail($id);
+        $item = LostAndFoundItem::visibleTo($request->user())->findOrFail($id);
         $user = $request->user();
 
         $comment = LostAndFoundComment::create([
@@ -203,7 +203,7 @@ class LostAndFoundController extends Controller
             'reason' => 'required|string|max:255',
         ]);
 
-        $item = LostAndFoundItem::findOrFail($id);
+        $item = LostAndFoundItem::visibleTo($request->user())->findOrFail($id);
         $user = $request->user();
 
         // Prevent multiple reports from same user
