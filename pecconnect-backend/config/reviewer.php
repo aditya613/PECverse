@@ -14,7 +14,8 @@ return [
     |
     */
 
-    'enabled' => (bool) env('REVIEWER_LOGIN_ENABLED', false),
+    // Only true, 1, yes or on enables it. A plain (bool) cast would treat "off" and "no" as true.
+    'enabled' => filter_var(env('REVIEWER_LOGIN_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
 
     'code' => (string) env('REVIEWER_LOGIN_CODE', ''),
 

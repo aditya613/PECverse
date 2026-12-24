@@ -35,6 +35,18 @@ class ReviewerLoginTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_only_clear_yes_values_turn_the_flag_on(): void
+    {
+        foreach (['true' => true, '1' => true, 'on' => true, 'false' => false, 'off' => false, 'no' => false, '' => false, 'maybe' => false] as $value => $expected) {
+            $_SERVER['REVIEWER_LOGIN_ENABLED'] = (string) $value;
+            try {
+                $this->assertSame($expected, (require config_path('reviewer.php'))['enabled'], "REVIEWER_LOGIN_ENABLED={$value}");
+            } finally {
+                unset($_SERVER['REVIEWER_LOGIN_ENABLED']);
+            }
+        }
+    }
+
     public function test_login_stays_off_when_enabled_without_a_code(): void
     {
         foreach (['', '   ', null] as $emptyCode) {
