@@ -16,8 +16,11 @@ class AnnouncementController extends Controller
     {
         $user = $request->user();
         
-        // If user is not yet assigned to a class, only show global announcements
-        if (!$user->class_id) {
+        if ($user->isReviewer()) {
+            // Global and branch announcements are written by real people, so the reviewer only gets the demo class's
+            $announcements = Announcement::where('class_id', $user->class_id)->latest()->get();
+        } elseif (!$user->class_id) {
+            // If user is not yet assigned to a class, only show global announcements
             $announcements = Announcement::whereNull('class_id')
                 ->whereNull('branch_id')
                 ->latest()

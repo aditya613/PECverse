@@ -39,7 +39,7 @@ class MarketplaceController extends Controller
             $condition = $request->query('condition');
             $sort = $request->query('sort', 'latest');
 
-            $query = MarketplaceItem::with([
+            $query = MarketplaceItem::visibleTo($request->user())->with([
                 'user:id,name,class_id,profile_photo',
                 'user.courseClass.branch:id,name,code',
             ]);
@@ -189,7 +189,7 @@ class MarketplaceController extends Controller
                 return response()->json(['message' => 'Item not found'], 404);
             }
 
-            $query = MarketplaceItem::with([
+            $query = MarketplaceItem::visibleTo($request->user())->with([
                 'user:id,name,class_id,profile_photo,created_at',
                 'user.courseClass.branch:id,name,code',
             ]);
@@ -237,7 +237,7 @@ class MarketplaceController extends Controller
                 return response()->json(['message' => 'Item not found'], 404);
             }
 
-            $item = MarketplaceItem::find($id);
+            $item = MarketplaceItem::visibleTo($request->user())->find($id);
 
             if (!$item) {
                 return response()->json(['message' => 'Item not found'], 404);
@@ -270,7 +270,7 @@ class MarketplaceController extends Controller
                 return response()->json(['message' => 'Item not found'], 404);
             }
 
-            $item = MarketplaceItem::find($id);
+            $item = MarketplaceItem::visibleTo($request->user())->find($id);
 
             if (!$item) {
                 return response()->json(['message' => 'Item not found'], 404);
@@ -363,7 +363,7 @@ class MarketplaceController extends Controller
                 return response()->json(['message' => 'Reporting is currently unavailable.'], 503);
             }
 
-            $item = MarketplaceItem::find($id);
+            $item = MarketplaceItem::visibleTo($request->user())->find($id);
 
             if (!$item) {
                 return response()->json(['message' => 'Item not found'], 404);

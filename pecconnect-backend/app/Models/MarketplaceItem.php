@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SeparatesDemoContent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MarketplaceItem extends Model
 {
+    use SeparatesDemoContent;
+
     protected $fillable = [
         'user_id',
         'title',

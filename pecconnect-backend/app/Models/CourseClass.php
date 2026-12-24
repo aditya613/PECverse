@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,6 +21,11 @@ class CourseClass extends Model
 
     // Eager load branch and CR by default since they are heavily requested
     protected $with = ['branch', 'cr'];
+
+    public function scopeVisibleTo(Builder $query, User $viewer): void
+    {
+        $query->whereHas('branch', fn (Builder $branch) => $branch->visibleTo($viewer));
+    }
 
     public function branch(): BelongsTo
     {

@@ -12,7 +12,7 @@ use App\Http\Controllers\Api\LostAndFoundController;
 
 // Public Routes
 Route::post('/auth/google', [AuthController::class, 'googleLogin']);
-Route::post('/auth/guest', [AuthController::class, 'guestLogin']);
+Route::post('/auth/guest', [AuthController::class, 'guestLogin'])->middleware('throttle:reviewer-login');
 Route::post('/log-error', function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Log::error('Mobile App Crash:', $request->all());
     return response()->json(['message' => 'Error logged']);
@@ -20,7 +20,8 @@ Route::post('/log-error', function (\Illuminate\Http\Request $request) {
 Route::get('/app-version', function () {
     return response()->json([
         'min_ios' => env('MIN_APP_VERSION_IOS', '1.0.0'),
-        'min_android' => env('MIN_APP_VERSION_ANDROID', '1.0.0')
+        'min_android' => env('MIN_APP_VERSION_ANDROID', '1.0.0'),
+        'reviewer_login' => \App\Services\ReviewerAccess::enabled(),
     ]);
 });
 Route::get('/datesheet', [\App\Http\Controllers\Api\DatesheetController::class, 'index']);
@@ -64,7 +65,7 @@ Route::get('/senior-advice/questions', [\App\Http\Controllers\Api\SeniorAdviceCo
 Route::get('/venues/occupancy', [\App\Http\Controllers\Api\VenueOccupancyController::class, 'index']);
 Route::get('/venues/matrix', [\App\Http\Controllers\Api\VenueOccupancyController::class, 'matrix']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', \App\Http\Middleware\ConfineReviewer::class])->group(function () {
     // Senior Advice (Answering questions)
     Route::get('/senior-advice/questions/pending', [\App\Http\Controllers\Api\SeniorAdviceController::class, 'getPendingQuestions']);
     Route::post('/senior-advice/questions/{id}/answer', [\App\Http\Controllers\Api\SeniorAdviceController::class, 'answerQuestion']);

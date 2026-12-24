@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SeparatesDemoContent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LostAndFoundComment extends Model
 {
+    use SeparatesDemoContent;
+
     protected $fillable = [
         'item_id',
         'user_id',

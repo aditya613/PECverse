@@ -257,6 +257,8 @@ Press `a` to open in an Android emulator, `i` to open in iOS simulator, or scan 
 | `GOOGLE_CLIENT_ID` | Google OAuth Client ID for token validation | Optional for guest dev |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth Client Secret | Optional for guest dev |
 | `DISCORD_FEEDBACK_WEBHOOK_URL` | Webhook URL for student feedback alerts | Optional |
+| `REVIEWER_LOGIN_ENABLED` | Turns on the store reviewer login. Keep off except during a review | `false` |
+| `REVIEWER_LOGIN_CODE` | Code a store reviewer must enter. The login stays off without one | Empty |
 
 ### Mobile Client (`pecconnect-mobile/.env`)
 
