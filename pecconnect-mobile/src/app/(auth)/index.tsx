@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, ImageBackground, KeyboardAvoidingView, Modal, Platform, TextInput } from 'react-native';
 import { colors } from '@/theme/colors';
 import { Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +7,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-na
 import * as Haptics from 'expo-haptics';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { api } from '@/utils/api';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'expo-router';
 import { registerAndSyncPushToken } from '@/hooks/usePushNotifications';
 
@@ -40,14 +40,28 @@ export default function LoginScreen() {
   const scale = useSharedValue(1);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
+  // Sign-in for App Store / Play Store reviewers. The server switches it on only during a review.
+  const [reviewerLoginAvailable, setReviewerLoginAvailable] = useState(false);
+  const [showReviewerForm, setShowReviewerForm] = useState(false);
+  const [reviewerCode, setReviewerCode] = useState('');
+  const [reviewerError, setReviewerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.get('/app-version')
+      .then((res) => setReviewerLoginAvailable(res.data?.reviewer_login === true))
+      .catch(() => {}); // Offline or older server: keep the reviewer link hidden
+  }, []);
+
   const handleGoogleLogin = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     if (isExpoGo) {
-      // In Expo Go, native Google Play Services module is not linked.
-      // Auto-fallback to dev student login so developers/testers can test the UI in Expo Go!
-      alert('Expo Go notice: Native Google Sign-In requires a development/standalone build. Logging in with Student Test Account for Expo Go testing...');
-      await handleGuestLogin();
+      // In Expo Go, the native Google Sign-In module is not linked
+      if (reviewerLoginAvailable) {
+        openReviewerForm();
+      } else {
+        alert('Google Sign-In does not work in Expo Go. Please use a development or store build.');
+      }
       return;
     }
 
@@ -110,31 +124,39 @@ export default function LoginScreen() {
     }
   };
 
-  const handleGuestLogin = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsLoggingIn(true);
-    try {
-      const res = await api.post('/auth/guest');
-      const { token, user } = res.data;
-      await login(token, user);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e) {
-      console.error(e);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      alert('Guest login failed. Is the backend running?');
-    } finally {
-      setIsLoggingIn(false);
-    }
+  const openReviewerForm = () => {
+    setReviewerCode('');
+    setReviewerError(null);
+    setShowReviewerForm(true);
   };
 
-  // Hidden 5-tap trigger for App Store Reviewers
-  const [tapCount, setTapCount] = useState(0);
-  const handleLogoTap = () => {
-    const newCount = tapCount + 1;
-    setTapCount(newCount);
-    if (newCount >= 5) {
-      setTapCount(0); // reset
-      handleGuestLogin();
+  const handleReviewerLogin = async () => {
+    const code = reviewerCode.trim();
+    if (!code || isLoggingIn) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setReviewerError(null);
+    setIsLoggingIn(true);
+    try {
+      const res = await api.post('/auth/guest', { code });
+      const { token, user } = res.data;
+      setShowReviewerForm(false);
+      await login(token, user);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const status = error.response?.status;
+      if (status === 403) {
+        setReviewerError('That code is not correct. Please check it and try again.');
+      } else if (status === 429) {
+        setReviewerError('Too many attempts. Please wait and try again.');
+      } else if (status === 404) {
+        setReviewerError('Reviewer sign-in is currently turned off.');
+      } else {
+        setReviewerError('Could not sign in. Please check your connection and try again.');
+      }
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -163,7 +185,7 @@ export default function LoginScreen() {
         <View style={styles.spacer} />
 
         {/* Brand & Crest Section */}
-        <Pressable onPress={handleLogoTap} style={styles.brandContainer}>
+        <View style={styles.brandContainer}>
           <Image
             source={require('../../../assets/images/icon.png')}
             style={styles.crestLogo}
@@ -171,7 +193,7 @@ export default function LoginScreen() {
           />
           <Text style={styles.title}>PECverse</Text>
           <Text style={styles.subtitle}>Punjab Engineering College, Chandigarh</Text>
-        </Pressable>
+        </View>
 
         {/* Unified Login Portal Box */}
         <View style={styles.portalContainer}>
@@ -197,9 +219,64 @@ export default function LoginScreen() {
             <Text style={styles.footerText}>
               Secured for official @pec.edu.in student accounts
             </Text>
+
+            {reviewerLoginAvailable && (
+              <Pressable onPress={openReviewerForm} disabled={isLoggingIn} hitSlop={12} accessibilityRole="button">
+                <Text style={styles.reviewerLink}>App store reviewer sign-in</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
+
+      <Modal
+        visible={showReviewerForm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowReviewerForm(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Reviewer sign-in</Text>
+            <Text style={styles.modalText}>Enter the access code from the app review notes.</Text>
+            <TextInput
+              style={styles.codeInput}
+              value={reviewerCode}
+              onChangeText={setReviewerCode}
+              onSubmitEditing={handleReviewerLogin}
+              placeholder="Access code"
+              placeholderTextColor="#71717A"
+              accessibilityLabel="Access code"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              returnKeyType="go"
+            />
+            {reviewerError && <Text style={styles.errorText}>{reviewerError}</Text>}
+            <View style={styles.modalActions}>
+              <Pressable
+                style={styles.modalButton}
+                onPress={() => setShowReviewerForm(false)}
+                disabled={isLoggingIn}
+                accessibilityRole="button"
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalButton, styles.submitButton, (!reviewerCode.trim() || isLoggingIn) && styles.buttonDisabled]}
+                onPress={handleReviewerLogin}
+                disabled={!reviewerCode.trim() || isLoggingIn}
+                accessibilityRole="button"
+              >
+                {isLoggingIn ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.submitText}>Sign in</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </ImageBackground>
   );
 }
@@ -294,5 +371,72 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.tertiaryLabel,
     textAlign: 'center',
+  },
+  reviewerLink: {
+    fontSize: 13,
+    color: colors.secondaryLabel,
+    textDecorationLine: 'underline',
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  },
+  modalCard: {
+    backgroundColor: '#18181B',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    padding: 24,
+    gap: 14,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  modalText: {
+    fontSize: 14,
+    color: '#A1A1AA',
+  },
+  codeInput: {
+    backgroundColor: '#27272A',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#F87171',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: 14,
+  },
+  submitButton: {
+    backgroundColor: '#2563EB',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  cancelText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#A1A1AA',
+  },
+  submitText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
